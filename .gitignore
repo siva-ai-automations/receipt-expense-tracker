@@ -1,0 +1,15 @@
+node_modules/
+uploads/
+.env
+.env.local
+service-account.json
+gentle-booking-*.json
+*-iam.gserviceaccount.com.json
+*_result.json
+.DS_Store
+
+# Personal content notes (not for public repo)
+recording_now.md
+recording_v2.md
+dm_templates.md
+shot_list.md

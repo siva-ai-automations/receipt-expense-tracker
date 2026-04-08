@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Receipt Expense Tracker</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0a;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+    .subtitle {
+      color: #888;
+      margin-bottom: 30px;
+      font-size: 0.95rem;
+    }
+    .upload-area {
+      border: 2px dashed #333;
+      border-radius: 16px;
+      padding: 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      max-width: 500px;
+      width: 100%;
+      margin-bottom: 20px;
+    }
+    .upload-area:hover { border-color: #4CAF50; background: #111; }
+    .upload-area.dragover { border-color: #4CAF50; background: #1a2e1a; }
+    .upload-icon { font-size: 3rem; margin-bottom: 10px; }
+    .upload-text { color: #888; }
+    input[type="file"] { display: none; }
+
+    .preview { max-width: 300px; border-radius: 12px; margin: 15px 0; }
+
+    .result {
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 12px;
+      padding: 20px;
+      max-width: 500px;
+      width: 100%;
+      margin-top: 15px;
+      display: none;
+    }
+    .result.show { display: block; }
+    .result h3 { color: #4CAF50; margin-bottom: 12px; }
+    .field { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #1a1a1a; }
+    .field-label { color: #888; }
+    .field-value { color: #fff; font-weight: 600; }
+    .amount { color: #4CAF50; font-size: 1.3rem; }
+
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 30px;
+      color: #888;
+    }
+    .loading.show { display: block; }
+    .spinner {
+      border: 3px solid #222;
+      border-top: 3px solid #4CAF50;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 15px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .summary-btn {
+      background: #1a1a2e;
+      color: #7c83ff;
+      border: 1px solid #2a2a4e;
+      padding: 12px 24px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      margin-top: 20px;
+    }
+    .summary-btn:hover { background: #2a2a4e; }
+
+    .error { color: #ff4444; background: #1a0000; padding: 12px; border-radius: 8px; margin-top: 10px; display: none; }
+    .error.show { display: block; }
+
+    .sheet-link { color: #4CAF50; text-decoration: none; margin-top: 10px; display: inline-block; }
+
+    .badge {
+      display: inline-block;
+      background: #1a2e1a;
+      color: #4CAF50;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>📸 Receipt → Auto Expense</h1>
+  <p class="subtitle">Bill photo எடுங்க. AI reads. Sheet-ல auto entry.</p>
+
+  <div class="upload-area" id="dropZone">
+    <div class="upload-icon">📄</div>
+    <div class="upload-text">
+      Receipt photo drop பண்ணுங்க<br>
+      <small>or click to select</small>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" capture="environment">
+  </div>
+
+  <img class="preview" id="preview" style="display:none">
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>AI reading your receipt...</p>
+    <p><small>Claude Vision analyzing 🔍</small></p>
+  </div>
+
+  <div class="error" id="error"></div>
+
+  <div class="result" id="result">
+    <h3>✅ Receipt Processed</h3>
+    <div class="field">
+      <span class="field-label">Shop</span>
+      <span class="field-value" id="shopName">—</span>
+    </div>
+    <div class="field">
+      <span class="field-label">Date</span>
+      <span class="field-value" id="date">—</span>
+    </div>
+    <div class="field">
+      <span class="field-label">Items</span>
+      <span class="field-value" id="items">—</span>
+    </div>
+    <div class="field">
+      <span class="field-label">Category</span>
+      <span class="field-value" id="category">—</span>
+    </div>
+    <div class="field">
+      <span class="field-label">Total</span>
+      <span class="field-value amount" id="amount">—</span>
+    </div>
+    <span class="badge">✅ Added to Google Sheet</span>
+  </div>
+
+  <button class="summary-btn" id="summaryBtn">📊 Monthly Summary</button>
+
+  <div class="result" id="summaryResult">
+    <h3>📊 This Month</h3>
+    <div class="field">
+      <span class="field-label">Total Expenses</span>
+      <span class="field-value amount" id="summaryTotal">—</span>
+    </div>
+    <div class="field">
+      <span class="field-label">Receipts</span>
+      <span class="field-value" id="summaryCount">—</span>
+    </div>
+    <div id="categoryBreakdown"></div>
+  </div>
+
+  <script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const preview = document.getElementById('preview');
+    const loading = document.getElementById('loading');
+    const result = document.getElementById('result');
+    const error = document.getElementById('error');
+
+    // Click to upload
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    // Drag & drop
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+
+    // File selected
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length) handleFile(e.target.files[0]);
+    });
+
+    async function handleFile(file) {
+      // Show preview
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        preview.src = e.target.result;
+        preview.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+
+      // Upload
+      loading.classList.add('show');
+      result.classList.remove('show');
+      error.classList.remove('show');
+
+      const formData = new FormData();
+      formData.append('receipt', file);
+
+      try {
+        const res = await fetch('/upload', { method: 'POST', body: formData });
+        const data = await res.json();
+
+        if (data.error) throw new Error(data.error);
+
+        document.getElementById('shopName').textContent = data.data.shop_name;
+        document.getElementById('date').textContent = data.data.date;
+        document.getElementById('items').textContent = data.data.items;
+        document.getElementById('category').textContent = data.data.category;
+        document.getElementById('amount').textContent = '₹' + data.data.total_amount;
+
+        result.classList.add('show');
+      } catch (err) {
+        error.textContent = '❌ Error: ' + err.message;
+        error.classList.add('show');
+      } finally {
+        loading.classList.remove('show');
+      }
+    }
+
+    // Monthly summary
+    document.getElementById('summaryBtn').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/summary');
+        const data = await res.json();
+
+        document.getElementById('summaryTotal').textContent = '₹' + data.total.toLocaleString();
+        document.getElementById('summaryCount').textContent = data.count + ' receipts';
+
+        const breakdown = document.getElementById('categoryBreakdown');
+        breakdown.innerHTML = '';
+        for (const [cat, amt] of Object.entries(data.categories).sort((a, b) => b[1] - a[1])) {
+          const pct = ((amt / data.total) * 100).toFixed(0);
+          breakdown.innerHTML += `
+            <div class="field">
+              <span class="field-label">${cat}</span>
+              <span class="field-value">₹${amt.toLocaleString()} (${pct}%)</span>
+            </div>`;
+        }
+
+        document.getElementById('summaryResult').classList.add('show');
+      } catch (err) {
+        error.textContent = '❌ Error: ' + err.message;
+        error.classList.add('show');
+      }
+    });
+  </script>
+</body>
+</html>
